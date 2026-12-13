@@ -19,12 +19,14 @@ func main() {
 		Handler: mux,
 	}
 
-	fsHandler := http.StripPrefix("/app/", http.FileServer(http.Dir(filepathRoot)))
+	fsHandler := cfg.middlewareMetricsInc(http.StripPrefix("/app/", http.FileServer(http.Dir(filepathRoot))))
+	mux.Handle("/app/", fsHandler)
 
-	mux.Handle("/app/", cfg.middlewareMetricsInc(fsHandler))
-	mux.HandleFunc("/healthz", handlerReadiness)
-	mux.HandleFunc("/metrics", cfg.handlerFsMetrics)
-	mux.HandleFunc("/reset", cfg.handlerFsMetricsReset)
+	mux.HandleFunc("GET /api/healthz", handlerReadiness)
+
+	mux.HandleFunc("GET /admin/metrics", cfg.handlerFsMetrics)
+	mux.HandleFunc("POST /admin/reset", cfg.handlerFsMetricsReset)
+	mux.HandleFunc("POST /api/validate_chirp", handlerValidate)
 
 	log.Printf("Serving files from %s on port: %s\n", filepathRoot, port)
 	log.Fatal(server.ListenAndServe())
@@ -42,9 +44,16 @@ func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
 }
 
 func (cfg *apiConfig) handlerFsMetrics(w http.ResponseWriter, r *http.Request) {
-	res := fmt.Sprintf("Hits: %d", cfg.fileserverHits.Load())
+	res := fmt.Sprintf(`
+		<html>
+  <body>
+    <h1>Welcome, Chirpy Admin</h1>
+    <p>Chirpy has been visited %d times!</p>
+  </body>
+		</html>
+		`, cfg.fileserverHits.Load())
 
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte(res))
 }
