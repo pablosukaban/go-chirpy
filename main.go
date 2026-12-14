@@ -1,17 +1,51 @@
 package main
 
 import (
+	"database/sql"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"sync/atomic"
+
+	_ "github.com/joho/godotenv/autoload"
+	_ "github.com/lib/pq"
+	"github.com/pablosukaban/go-chirpy/internal/database"
 )
+
+type apiConfig struct {
+	fileserverHits atomic.Int32
+	db             *database.Queries
+	platform       string
+}
 
 func main() {
 	const port = "8080"
 	const filepathRoot = "."
 
-	cfg := apiConfig{}
+	dbURL := os.Getenv("DB_URL")
+	if dbURL == "" {
+		log.Fatal("DB_URL must be set")
+	}
+
+	platform := os.Getenv("PLATFORM")
+	if platform == "" {
+		log.Fatal("PLATFORM must be set")
+
+	}
+
+	db, err := sql.Open("postgres", dbURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	dbQueries := database.New(db)
+
+	cfg := apiConfig{
+		fileserverHits: atomic.Int32{},
+		db:             dbQueries,
+		platform:       platform,
+	}
 
 	mux := http.NewServeMux()
 	server := &http.Server{
@@ -23,17 +57,15 @@ func main() {
 	mux.Handle("/app/", fsHandler)
 
 	mux.HandleFunc("GET /api/healthz", handlerReadiness)
-
-	mux.HandleFunc("GET /admin/metrics", cfg.handlerFsMetrics)
-	mux.HandleFunc("POST /admin/reset", cfg.handlerFsMetricsReset)
 	mux.HandleFunc("POST /api/validate_chirp", handlerValidate)
 
-	log.Printf("Serving files from %s on port: %s\n", filepathRoot, port)
-	log.Fatal(server.ListenAndServe())
-}
+	mux.HandleFunc("GET /admin/metrics", cfg.handlerFsMetrics)
+	mux.HandleFunc("POST /admin/reset", cfg.handlerReset)
 
-type apiConfig struct {
-	fileserverHits atomic.Int32
+	mux.HandleFunc("POST /api/users", cfg.handlerUsers)
+
+	log.Printf("Serving on port: %s\n", port)
+	log.Fatal(server.ListenAndServe())
 }
 
 func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
@@ -56,13 +88,6 @@ func (cfg *apiConfig) handlerFsMetrics(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte(res))
-}
-
-func (cfg *apiConfig) handlerFsMetricsReset(w http.ResponseWriter, r *http.Request) {
-	cfg.fileserverHits.Store(0)
-
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.WriteHeader(http.StatusOK)
 }
 
 func handlerReadiness(w http.ResponseWriter, r *http.Request) {
