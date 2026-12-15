@@ -48,13 +48,7 @@ func (cfg *apiConfig) handlerChirpsCreate(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	respondWithJSON(w, http.StatusCreated, ChirpToSend{
-		ID:        chirp.ID,
-		CreatedAt: chirp.CreatedAt,
-		UpdatedAt: chirp.UpdatedAt,
-		Body:      chirp.Body,
-		UserID:    chirp.UserID,
-	})
+	respondWithJSON(w, http.StatusCreated, convertChirp(chirp))
 }
 
 func (cfg *apiConfig) handlerChirpsGet(w http.ResponseWriter, r *http.Request) {
@@ -67,17 +61,28 @@ func (cfg *apiConfig) handlerChirpsGet(w http.ResponseWriter, r *http.Request) {
 	params := []ChirpToSend{}
 
 	for _, c := range chirps {
-		params = append(params, ChirpToSend{
-			ID:        c.ID,
-			CreatedAt: c.CreatedAt,
-			UpdatedAt: c.UpdatedAt,
-			Body:      c.Body,
-			UserID:    c.UserID,
-		})
+		params = append(params, convertChirp(c))
 	}
 
 	respondWithJSON(w, http.StatusOK, params)
+}
 
+func (cfg *apiConfig) handlerChirpsGetByID(w http.ResponseWriter, r *http.Request) {
+	chirpID := r.PathValue("chirpID")
+
+	// chirpUUID, err := uuid.FromBytes([]byte(chirpID))
+	chirpUUID, err := uuid.Parse(chirpID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "Couldn't parse id of chirp:"+chirpID, err)
+		return
+	}
+	chirp, err := cfg.db.GetChirpsById(r.Context(), chirpUUID)
+	if err != nil {
+		respondWithError(w, http.StatusNotFound, "Couldn't find chirp with id:"+chirpID, err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, convertChirp(chirp))
 }
 
 func validateChirp(body string) (string, error) {
@@ -93,6 +98,16 @@ func validateChirp(body string) (string, error) {
 	}
 	cleaned := getCleanedBody(body, badWords)
 	return cleaned, nil
+}
+
+func convertChirp(c database.Chirp) ChirpToSend {
+	return ChirpToSend{
+		ID:        c.ID,
+		CreatedAt: c.CreatedAt,
+		UpdatedAt: c.UpdatedAt,
+		Body:      c.Body,
+		UserID:    c.UserID,
+	}
 }
 
 func getCleanedBody(body string, badWords map[string]struct{}) string {
