@@ -61,8 +61,9 @@ func main() {
 	mux.HandleFunc("GET /admin/metrics", cfg.handlerFsMetrics)
 	mux.HandleFunc("POST /admin/reset", cfg.handlerReset)
 
+	mux.HandleFunc("GET /api/chirps", cfg.handlerChirpsGet)
 	mux.HandleFunc("POST /api/users", cfg.handlerUsers)
-	mux.HandleFunc("POST /api/chirps", cfg.handlerChirps)
+	mux.HandleFunc("POST /api/chirps", cfg.handlerChirpsCreate)
 
 	log.Printf("Serving on port: %s\n", port)
 	log.Fatal(server.ListenAndServe())
