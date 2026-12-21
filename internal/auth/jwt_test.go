@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"net/http"
 	"testing"
 	"time"
 
@@ -65,4 +66,54 @@ func TestJWT(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGetBearerToken(t *testing.T) {
+	tests := []struct {
+		name      string
+		h         http.Header
+		wantToken string
+		wantErr   bool
+	}{
+		{
+			name:      "Correct",
+			h:         http.Header{"Authorization": {"Bearer 123"}},
+			wantToken: "123",
+			wantErr:   false,
+		},
+		{
+			name:    "Missing Authorization header",
+			h:       http.Header{},
+			wantErr: true,
+		},
+		{
+			name:    "Wrong prefix",
+			h:       http.Header{"Authorization": {"Basic 123"}},
+			wantErr: true,
+		},
+		{
+			name:    "Empty token after Bearer",
+			h:       http.Header{"Authorization": {"Bearer "}},
+			wantErr: true,
+		},
+		{
+			name:    "No space / malformed",
+			h:       http.Header{"Authorization": {"Bearersome-token"}},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := GetBearerToken(tt.h)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("GetBearerToken() error = %v, wantErr %v", err, tt.wantErr)
+			}
+
+			if !tt.wantErr && got != tt.wantToken {
+				t.Errorf("GetBearerToken() got %v, want %v", got, tt.wantToken)
+			}
+		})
+	}
+
 }
