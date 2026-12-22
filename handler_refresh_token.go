@@ -7,13 +7,13 @@ import (
 	"github.com/pablosukaban/go-chirpy/internal/auth"
 )
 
-func (cfg *apiConfig) Refresh(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) handlerRefresh(w http.ResponseWriter, r *http.Request) {
 	type respBody struct {
 		Token string `json:"token"`
 	}
 	token, err := auth.GetBearerToken(r.Header)
 	if err != nil {
-		respondWithError(w, http.StatusUnauthorized, "Coulnd't parse refresh token", err)
+		respondWithError(w, http.StatusBadRequest, "Coulnd't parse refresh token", err)
 		return
 	}
 
@@ -38,7 +38,7 @@ func (cfg *apiConfig) Refresh(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (cfg *apiConfig) Revoke(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) handlerRevoke(w http.ResponseWriter, r *http.Request) {
 	refreshToken, err := auth.GetBearerToken(r.Header)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "Coulnd't get refresh token", err)
@@ -51,5 +51,5 @@ func (cfg *apiConfig) Revoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	respondWithJSON(w, http.StatusNoContent, nil)
+	w.WriteHeader(http.StatusNoContent)
 }
