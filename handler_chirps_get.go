@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"sort"
 
 	"github.com/google/uuid"
 	"github.com/pablosukaban/go-chirpy/internal/database"
@@ -9,6 +10,8 @@ import (
 
 func (cfg *apiConfig) handlerChirpsGet(w http.ResponseWriter, r *http.Request) {
 	authorID, err := authorIDFromRequest(r)
+	sortOpt := sortOptionFromRequest(r)
+
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Invalid author ID", err)
 		return
@@ -26,6 +29,19 @@ func (cfg *apiConfig) handlerChirpsGet(w http.ResponseWriter, r *http.Request) {
 		respondWithError(w, http.StatusInternalServerError, "Couldn't get chirps for author", err)
 		return
 	}
+
+	// slices.SortFunc(chirps, func(a database.Chirp, b database.Chirp) int {
+	// 	if sortOpt == "asc" {
+	// 		return 1
+	// 	}
+	// 	return -1
+	// })
+	sort.Slice(chirps, func(i, j int) bool {
+		if sortOpt == "desc" {
+			return chirps[i].CreatedAt.After(chirps[j].CreatedAt)
+		}
+		return chirps[i].CreatedAt.Before(chirps[j].CreatedAt)
+	})
 
 	params := []ChirpToSend{}
 
@@ -64,4 +80,12 @@ func authorIDFromRequest(r *http.Request) (uuid.UUID, error) {
 	}
 
 	return authorUUID, nil
+}
+
+func sortOptionFromRequest(r *http.Request) string {
+	sortString := r.URL.Query().Get("sort")
+	if sortString == "" {
+		return "asc"
+	}
+	return sortString
 }
