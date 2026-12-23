@@ -9,22 +9,19 @@ import (
 	"github.com/pablosukaban/go-chirpy/internal/database"
 )
 
-type parameters struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-type respBody struct {
-	ID           string    `json:"id"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
-	Email        string    `json:"email"`
-	Token        string    `json:"token"`
-	RefreshToken string    `json:"refresh_token"`
-}
-
 func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
-	params := parameters{}
+	type loginParameters struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+
+	type loginRespBody struct {
+		userRespBody
+		Token        string `json:"token"`
+		RefreshToken string `json:"refresh_token"`
+	}
+
+	params := loginParameters{}
 
 	decoder := json.NewDecoder(r.Body)
 	err := decoder.Decode(&params)
@@ -66,11 +63,12 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	respondWithJSON(w, http.StatusOK, respBody{
+	respondWithJSON(w, http.StatusOK, loginRespBody{
 		ID:           user.ID.String(),
 		CreatedAt:    user.CreatedAt,
 		UpdatedAt:    user.UpdatedAt,
 		Email:        user.Email,
+		IsChirpyRed:  user.IsChirpyRed,
 		Token:        token,
 		RefreshToken: refreshToken.Token,
 	})
