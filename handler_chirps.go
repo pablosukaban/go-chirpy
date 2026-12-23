@@ -64,40 +64,6 @@ func (cfg *apiConfig) handlerChirpsCreate(w http.ResponseWriter, r *http.Request
 	respondWithJSON(w, http.StatusCreated, convertChirp(chirp))
 }
 
-func (cfg *apiConfig) handlerChirpsGet(w http.ResponseWriter, r *http.Request) {
-	chirps, err := cfg.db.GetChirps(r.Context())
-	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Couldn't get chirps", err)
-		return
-	}
-
-	params := []ChirpToSend{}
-
-	for _, c := range chirps {
-		params = append(params, convertChirp(c))
-	}
-
-	respondWithJSON(w, http.StatusOK, params)
-}
-
-func (cfg *apiConfig) handlerChirpsGetByID(w http.ResponseWriter, r *http.Request) {
-	chirpID := r.PathValue("chirpID")
-
-	// chirpUUID, err := uuid.FromBytes([]byte(chirpID))
-	chirpUUID, err := uuid.Parse(chirpID)
-	if err != nil {
-		respondWithError(w, http.StatusNotFound, "Couldn't parse id of chirp:"+chirpID, err)
-		return
-	}
-	chirp, err := cfg.db.GetChirpsById(r.Context(), chirpUUID)
-	if err != nil {
-		respondWithError(w, http.StatusNotFound, "Couldn't find chirp with id:"+chirpID, err)
-		return
-	}
-
-	respondWithJSON(w, http.StatusOK, convertChirp(chirp))
-}
-
 func (cfg *apiConfig) handlerChirpsDelete(w http.ResponseWriter, r *http.Request) {
 	accessToken, err := auth.GetBearerToken(r.Header)
 	if err != nil {
